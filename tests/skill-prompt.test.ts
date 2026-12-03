@@ -114,6 +114,51 @@ describe("full code skill prompt", () => {
     expect(prompt).toContain("Use `pi.read` inside `fabric_exec`");
   });
 
+  it("removes a rendered catalog when the authoritative list has only manual skills", () => {
+    const original = [
+      "Core prompt",
+      "The following skills provide specialized instructions for specific tasks.",
+      "Use the read tool to load a skill's file when the task matches its description.",
+      "<available_skills>",
+      "  <skill><name>manual-only</name></skill>",
+      "</available_skills>",
+      "Current working directory: /workspace",
+    ].join("\n");
+
+    const prompt = restoreSkillsForFullCodePrompt(original, [skills[1]!]);
+
+    expect(prompt).not.toContain("<available_skills>");
+    expect(prompt).not.toContain("manual-only");
+  });
+
+  it("normalizes any generated loader line in a preserved catalog", () => {
+    const catalog = (loader: string) => [
+      "Core prompt",
+      "The following skills provide specialized instructions for specific tasks.",
+      loader,
+      "<available_skills>",
+      "  <skill><name>release-risk</name></skill>",
+      "</available_skills>",
+    ].join("\n");
+    const fabricLoader = "Use `pi.read` inside `fabric_exec` to load a skill's file when the task matches its description.";
+
+    const managed = restoreSkillsForFullCodePrompt(catalog(fabricLoader), [], true, null);
+    expect(managed).toContain("<name>release-risk</name>");
+    expect(managed).not.toMatch(/load a skill's file/);
+
+    const hosted = restoreSkillsForFullCodePrompt(
+      catalog("Use bash to load a skill's file when the task matches its description."), [], true, "mcp.files.read",
+    );
+    expect(hosted).toContain("Use `mcp.files.read` inside `fabric_exec`");
+    expect(hosted).not.toContain("Use bash");
+
+    const native = restoreSkillsForFullCodePrompt(
+      catalog("Load a skill's file when the task matches its description."), [], false,
+    );
+    expect(native).toContain("Use the read tool to load a skill's file");
+    expect(occurrences(native, "load a skill's file")).toBe(1);
+  });
+
   it("appends the catalog when a custom prompt has no working-directory marker", () => {
     const prompt = restoreSkillsForFullCodePrompt("Custom prompt", skills);
 
