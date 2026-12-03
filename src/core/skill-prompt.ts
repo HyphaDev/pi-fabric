@@ -8,10 +8,20 @@ const PI_SKILL_LOAD_INSTRUCTION =
 const FABRIC_SKILL_LOAD_INSTRUCTION =
   "Use `pi.read` inside `fabric_exec` to load a skill's file when the task matches its description.";
 const CWD_MARKER = "\nCurrent working directory:";
-// Any loader sentence Pi or Fabric may have rendered: read, bash, indirect,
-// pi.read or a host reader.
+// A whole line holding a loader sentence Pi or Fabric renders: read, bash,
+// indirect, pi.read or a host reader.
 const GENERATED_LOADER_LINE =
-  /^(?:Use [^\n]* to load a skill's file|Load a skill's file) when the task matches its description\.\n?/m;
+  /^(?:Use the read tool|Use bash|Use `[^`\n]+` inside `fabric_exec`) to load a skill's file when the task matches its description\.$|^Load a skill's file when the task matches its description\.$/;
+
+// Drops every generated loader line from a catalog's prologue and puts back
+// at most one, right after the heading; the skill list itself is untouched.
+const normalizeLoader = (catalog: string, loadInstruction: string): string => {
+  const listStart = catalog.indexOf("<available_skills>");
+  const prologue = listStart < 0 ? catalog : catalog.slice(0, listStart);
+  const lines = prologue.split("\n").filter((line) => !GENERATED_LOADER_LINE.test(line));
+  if (loadInstruction) lines.splice(lines[0] === SKILL_SECTION_HEADING ? 1 : 0, 0, loadInstruction);
+  return lines.join("\n") + (listStart < 0 ? "" : catalog.slice(listStart));
+};
 
 export const restoreSkillsForFullCodePrompt = (
   systemPrompt: string,
@@ -33,8 +43,7 @@ export const restoreSkillsForFullCodePrompt = (
     // list it rendered from. A missing list carries no evidence that the
     // catalog is stale, so keep it and adapt only its loader line. A
     // nonempty list, even one with only manual skills, stays authoritative.
-    const catalog = systemPrompt.slice(start, end)
-      .replace(GENERATED_LOADER_LINE, loadInstruction ? `${loadInstruction}\n` : "");
+    const catalog = normalizeLoader(systemPrompt.slice(start, end), loadInstruction);
     return systemPrompt.slice(0, start) + catalog + systemPrompt.slice(end);
   }
   if (start >= 0 && end >= 0) {

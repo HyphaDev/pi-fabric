@@ -153,12 +153,19 @@ describe("Fabric guidance as a Pi prompt section", () => {
     const earlier = extension("earlier", new Map([["before_agent_start", [(event: unknown) => {
       const options = (event as { systemPromptOptions: { skills: unknown[]; sections: Record<string, string> } }).systemPromptOptions;
       options.skills = [];
-      options.sections.skills = "<available_skills>\n  <skill><name>layer-skill</name></skill>\n</available_skills>";
+      options.sections.skills = [
+        "The following skills provide specialized instructions for specific tasks.",
+        "Use the read tool to load a skill's file when the task matches its description.",
+        "<available_skills>\n  <skill><name>layer-skill</name></skill>\n</available_skills>",
+      ].join("\n");
     }]]]));
     const fabric = extension("pi-fabric", await loadFabric());
-    const { options, errors } = await startRun([earlier, fabric]);
+    const { options, rendered, errors } = await startRun([earlier, fabric]);
     expect(errors).toEqual([]);
     expect(options.sections.skills).toContain("<name>layer-skill</name>");
+    expect(rendered).toContain("<name>layer-skill</name>");
+    expect(rendered).toContain("Use `pi.read` inside `fabric_exec`");
+    expect(rendered).not.toContain("Use the read tool");
   });
 
   it("clears the skills section when the supplied list has only manual skills", async () => {

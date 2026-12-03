@@ -159,6 +159,30 @@ describe("full code skill prompt", () => {
     expect(occurrences(native, "load a skill's file")).toBe(1);
   });
 
+  it("rewrites only whole generated loader lines and leaves one", () => {
+    const custom = "Use care: a skill may load a skill's file when the task matches its description.";
+    const original = [
+      "Core prompt",
+      "The following skills provide specialized instructions for specific tasks.",
+      custom,
+      "Use the read tool to load a skill's file when the task matches its description.",
+      "Use `mcp.files.read` inside `fabric_exec` to load a skill's file when the task matches its description.",
+      "<available_skills>",
+      "  <skill><name>release-risk</name></skill>",
+      "</available_skills>",
+    ].join("\n");
+
+    const managed = restoreSkillsForFullCodePrompt(original, [], true, null);
+    expect(managed).toContain(custom);
+    expect(occurrences(managed, "load a skill's file")).toBe(1);
+
+    const fabric = restoreSkillsForFullCodePrompt(original, [], true);
+    expect(fabric).toContain(custom);
+    expect(occurrences(fabric, "Use `pi.read` inside `fabric_exec`")).toBe(1);
+    expect(occurrences(fabric, "load a skill's file")).toBe(2);
+    expect(fabric).toContain("<name>release-risk</name>");
+  });
+
   it("appends the catalog when a custom prompt has no working-directory marker", () => {
     const prompt = restoreSkillsForFullCodePrompt("Custom prompt", skills);
 
