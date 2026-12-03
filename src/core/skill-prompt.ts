@@ -15,21 +15,27 @@ const GENERATED_LOADER_LINE =
 
 // Drops every generated loader line from a catalog's prologue and puts back
 // at most one, right after the heading; the skill list itself is untouched.
-// Lines keep their own LF or CRLF ending; the prologue ends at the line that
-// holds only the opening tag, not at a prose mention of it.
+// The catalog starts with the heading. The prologue runs from the heading to
+// the opening tag, which starts a line or directly follows the heading; a
+// prose mention mid-line does not end it. Separators keep LF or CRLF, and
+// nothing from the opening tag onward is touched.
+const LIST_OPENER = /(?:^|\r?\n)[ \t]*<available_skills>/;
 const normalizeLoader = (catalog: string, loadInstruction: string): string => {
-  const lines = catalog.split(/(?<=\n)/);
-  const body = (line: string) => line.replace(/\r?\n$/, "");
-  let listLine = lines.findIndex((line) => body(line).trim() === "<available_skills>");
-  if (listLine < 0) listLine = lines.length;
-  const prologue = lines.slice(0, listLine).filter((line) => !GENERATED_LOADER_LINE.test(body(line)));
-  if (loadInstruction) {
-    const headed = prologue.length > 0 && body(prologue[0]!) === SKILL_SECTION_HEADING;
-    const eol = prologue[0]?.endsWith("\r\n") ? "\r\n" : "\n";
-    if (headed && !prologue[0]!.endsWith("\n")) prologue[0] += eol;
-    prologue.splice(headed ? 1 : 0, 0, `${loadInstruction}${eol}`);
+  const rest = catalog.slice(SKILL_SECTION_HEADING.length);
+  const opener = rest.search(LIST_OPENER);
+  // Without an opener there is no list to protect, but no proof of one either:
+  // leave the text as it is.
+  if (opener < 0) return catalog;
+  const parts = rest.slice(0, opener).split(/(\r?\n)/);
+  const eol = parts[1] ?? rest.match(/\r?\n/)?.[0] ?? "\n";
+  let prologue = parts[0]!;
+  if (loadInstruction) prologue += `${eol}${loadInstruction}`;
+  for (let index = 1; index < parts.length; index += 2) {
+    if (!GENERATED_LOADER_LINE.test(parts[index + 1]!)) prologue += parts[index]! + parts[index + 1]!;
   }
-  return prologue.join("") + lines.slice(listLine).join("");
+  const tail = rest.slice(opener);
+  const joined = loadInstruction && !/^\r?\n/.test(tail) ? eol : "";
+  return SKILL_SECTION_HEADING + prologue + joined + tail;
 };
 
 export const restoreSkillsForFullCodePrompt = (

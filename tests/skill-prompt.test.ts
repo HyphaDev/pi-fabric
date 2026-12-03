@@ -206,6 +206,27 @@ describe("full code skill prompt", () => {
     expect(fabric).toContain("<name>release-risk</name>");
   });
 
+  it("leaves the skill list alone when the opening tag is inline or follows the heading", () => {
+    const description = "Use bash to load a skill's file when the task matches its description.";
+    for (const eol of ["\n", "\r\n"]) {
+      const inline = [
+        "Core prompt",
+        "The following skills provide specialized instructions for specific tasks.",
+        "Use the read tool to load a skill's file when the task matches its description.",
+        `<available_skills><skill><name>matrix</name><description>`,
+        description,
+        "</description></skill></available_skills>",
+      ].join(eol);
+      const managed = restoreSkillsForFullCodePrompt(inline, [], true, null);
+      expect(managed).toContain(`${eol}${description}${eol}`);
+      expect(occurrences(managed, "load a skill's file")).toBe(1);
+
+      const abutting = `Core prompt${eol}The following skills provide specialized instructions for specific tasks.<available_skills>${eol}  <skill><name>matrix</name></skill>${eol}</available_skills>`;
+      const fabric = restoreSkillsForFullCodePrompt(abutting, [], true);
+      expect(fabric).toContain(`tasks.${eol}Use \`pi.read\` inside \`fabric_exec\` to load a skill's file when the task matches its description.${eol}<available_skills>`);
+    }
+  });
+
   it("appends the catalog when a custom prompt has no working-directory marker", () => {
     const prompt = restoreSkillsForFullCodePrompt("Custom prompt", skills);
 
