@@ -227,6 +227,27 @@ describe("full code skill prompt", () => {
     }
   });
 
+  it("does not take a prose mention of the tag for the list opener", () => {
+    const loader = "Use the read tool to load a skill's file when the task matches its description.";
+    for (const eol of ["\n", "\r\n"]) {
+      for (const mention of [" <available_skills> is the catalog tag.", `${eol}<available_skills> is the catalog tag.`]) {
+        const prompt = [
+          `Core prompt${eol}The following skills provide specialized instructions for specific tasks.${mention}`,
+          loader,
+          "<available_skills>",
+          "  <skill><name>matrix</name></skill>",
+          "</available_skills>",
+        ].join(eol);
+        const removed = restoreSkillsForFullCodePrompt(prompt, [], true, null);
+        expect(removed).not.toContain(loader);
+        expect(removed).toContain("is the catalog tag.");
+        const replaced = restoreSkillsForFullCodePrompt(prompt, [], true);
+        expect(occurrences(replaced, "load a skill's file")).toBe(1);
+        expect(replaced).toContain("Use `pi.read` inside `fabric_exec`");
+      }
+    }
+  });
+
   it("appends the catalog when a custom prompt has no working-directory marker", () => {
     const prompt = restoreSkillsForFullCodePrompt("Custom prompt", skills);
 
