@@ -17,10 +17,10 @@ const GENERATED_LOADER_LINE =
 // at most one, right after the heading; the skill list itself is untouched.
 // The catalog starts with the heading. The prologue runs from the heading to
 // the opening tag, which starts a line or directly follows the heading and is
-// followed only by the end of the line or the first element; a prose mention
+// followed only by the end of the line or the first <skill> entry; a prose mention
 // of the tag does not end it. Separators keep LF or CRLF, and nothing from the
 // opening tag onward is touched.
-const LIST_OPENER = /(?:^|\r?\n)[ \t]*<available_skills>(?=[ \t]*(?:\r?\n|$|<))/;
+const LIST_OPENER = /(?:^|\r?\n)[ \t]*<available_skills>(?=[ \t]*(?:\r?\n|$|<skill[\s>]))/;
 const normalizeLoader = (catalog: string, loadInstruction: string): string => {
   const rest = catalog.slice(SKILL_SECTION_HEADING.length);
   const opener = rest.search(LIST_OPENER);
