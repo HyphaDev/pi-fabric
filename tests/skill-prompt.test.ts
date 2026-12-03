@@ -90,6 +90,30 @@ describe("full code skill prompt", () => {
     ).toBe(prompt);
   });
 
+  it("keeps a catalog another handler left in a forced prompt when no skills arrive", () => {
+    // An earlier handler may force a whole prompt and a later one may clear
+    // the structured list it has already rendered. An empty list then means
+    // "no metadata", not "remove the catalog".
+    const original = [
+      "Core prompt",
+      "<skills>",
+      "The following skills provide specialized instructions for specific tasks.",
+      "Use the read tool to load a skill's file when the task matches its description.",
+      "<available_skills>",
+      "  <skill><name>release-risk</name></skill>",
+      "</available_skills>",
+      "</skills>",
+      "Current working directory: /workspace",
+    ].join("\n");
+
+    const prompt = restoreSkillsForFullCodePrompt(original, []);
+
+    expect(prompt).toContain("<name>release-risk</name>");
+    expect(occurrences(prompt, "<available_skills>")).toBe(1);
+    expect(prompt).not.toContain("Use the read tool to load a skill");
+    expect(prompt).toContain("Use `pi.read` inside `fabric_exec`");
+  });
+
   it("appends the catalog when a custom prompt has no working-directory marker", () => {
     const prompt = restoreSkillsForFullCodePrompt("Custom prompt", skills);
 

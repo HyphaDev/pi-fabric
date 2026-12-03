@@ -15,16 +15,22 @@ export const restoreSkillsForFullCodePrompt = (
   fullCodeMode = true,
   skillReader: string | null | undefined = undefined,
 ): string => {
-  const section = formatSkillsForPrompt([...skills]).replace(
-    PI_SKILL_LOAD_INSTRUCTION,
-    skillReader === null ? "" : skillReader !== undefined
-      ? `Use \`${skillReader}\` inside \`fabric_exec\` to load a skill's file when the task matches its description.`
-      : fullCodeMode ? FABRIC_SKILL_LOAD_INSTRUCTION : PI_SKILL_LOAD_INSTRUCTION,
-  );
+  const loadInstruction = skillReader === null ? "" : skillReader !== undefined
+    ? `Use \`${skillReader}\` inside \`fabric_exec\` to load a skill's file when the task matches its description.`
+    : fullCodeMode ? FABRIC_SKILL_LOAD_INSTRUCTION : PI_SKILL_LOAD_INSTRUCTION;
+  const section = formatSkillsForPrompt([...skills]).replace(PI_SKILL_LOAD_INSTRUCTION, loadInstruction);
   // Replace the catalog, not just its loader sentence: a previous catalog may
   // advertise skills for a different kernel, including in native-tool mode.
   const start = systemPrompt.indexOf(SKILL_SECTION_HEADING);
   const end = start < 0 ? -1 : systemPrompt.indexOf("</available_skills>", start);
+  if (start >= 0 && end >= 0 && !section) {
+    // No invocable skill metadata arrived, but an earlier handler forced a
+    // prompt that already renders a catalog; a later handler may clear the
+    // structured list it rendered from. An empty list carries no evidence
+    // that the catalog is stale, so keep it and adapt only its loader line.
+    const catalog = systemPrompt.slice(start, end).replace(PI_SKILL_LOAD_INSTRUCTION, loadInstruction);
+    return systemPrompt.slice(0, start) + catalog + systemPrompt.slice(end);
+  }
   if (start >= 0 && end >= 0) {
     return systemPrompt.slice(0, start) + section.trimStart() +
       systemPrompt.slice(end + "</available_skills>".length);
