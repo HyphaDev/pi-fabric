@@ -160,7 +160,8 @@ describe("full code skill prompt", () => {
   });
 
   it("rewrites only whole generated loader lines and leaves one", () => {
-    const custom = "Use care: a skill may load a skill's file when the task matches its description.";
+    // The earlier prefix pattern rewrote this sentence; a whole-line match must not.
+    const custom = "Use care and then try to load a skill's file when the task matches its description.";
     const original = [
       "Core prompt",
       "The following skills provide specialized instructions for specific tasks.",
@@ -180,6 +181,28 @@ describe("full code skill prompt", () => {
     expect(fabric).toContain(custom);
     expect(occurrences(fabric, "Use `pi.read` inside `fabric_exec`")).toBe(1);
     expect(occurrences(fabric, "load a skill's file")).toBe(2);
+    expect(fabric).toContain("<name>release-risk</name>");
+  });
+
+  it("normalizes CRLF loader lines and ignores a prose mention of the list tag", () => {
+    const original = [
+      "Core prompt",
+      "The following skills provide specialized instructions for specific tasks.",
+      "Skills are listed in <available_skills> below.",
+      "Use the read tool to load a skill's file when the task matches its description.",
+      "Use bash to load a skill's file when the task matches its description.",
+      "<available_skills>",
+      "  <skill><name>release-risk</name></skill>",
+      "</available_skills>",
+    ].join("\r\n");
+
+    const managed = restoreSkillsForFullCodePrompt(original, [], true, null);
+    expect(occurrences(managed, "load a skill's file")).toBe(0);
+    expect(managed).toContain("Skills are listed in <available_skills> below.\r\n");
+
+    const fabric = restoreSkillsForFullCodePrompt(original, [], true);
+    expect(occurrences(fabric, "load a skill's file")).toBe(1);
+    expect(fabric).toContain("tasks.\r\nUse `pi.read` inside `fabric_exec` to load a skill's file when the task matches its description.\r\n");
     expect(fabric).toContain("<name>release-risk</name>");
   });
 

@@ -15,12 +15,21 @@ const GENERATED_LOADER_LINE =
 
 // Drops every generated loader line from a catalog's prologue and puts back
 // at most one, right after the heading; the skill list itself is untouched.
+// Lines keep their own LF or CRLF ending; the prologue ends at the line that
+// holds only the opening tag, not at a prose mention of it.
 const normalizeLoader = (catalog: string, loadInstruction: string): string => {
-  const listStart = catalog.indexOf("<available_skills>");
-  const prologue = listStart < 0 ? catalog : catalog.slice(0, listStart);
-  const lines = prologue.split("\n").filter((line) => !GENERATED_LOADER_LINE.test(line));
-  if (loadInstruction) lines.splice(lines[0] === SKILL_SECTION_HEADING ? 1 : 0, 0, loadInstruction);
-  return lines.join("\n") + (listStart < 0 ? "" : catalog.slice(listStart));
+  const lines = catalog.split(/(?<=\n)/);
+  const body = (line: string) => line.replace(/\r?\n$/, "");
+  let listLine = lines.findIndex((line) => body(line).trim() === "<available_skills>");
+  if (listLine < 0) listLine = lines.length;
+  const prologue = lines.slice(0, listLine).filter((line) => !GENERATED_LOADER_LINE.test(body(line)));
+  if (loadInstruction) {
+    const headed = prologue.length > 0 && body(prologue[0]!) === SKILL_SECTION_HEADING;
+    const eol = prologue[0]?.endsWith("\r\n") ? "\r\n" : "\n";
+    if (headed && !prologue[0]!.endsWith("\n")) prologue[0] += eol;
+    prologue.splice(headed ? 1 : 0, 0, `${loadInstruction}${eol}`);
+  }
+  return prologue.join("") + lines.slice(listLine).join("");
 };
 
 export const restoreSkillsForFullCodePrompt = (
